@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+  SUSPENDED
+}
+
+enum VoteType {
+  SKIP
+  TIMEPASS
+  GO_FOR_IT
+  PERFECTION
+}
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique @db.VarChar(30)
+  email        String     @unique @db.VarChar(255)
+  passwordHash String     @map("password_hash")
+  role         Role       @default(USER)
+  status       UserStatus @default(ACTIVE)
+  avatarUrl    String?    @map("avatar_url")
+  bio          String?    @db.VarChar(500)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  votes Vote[]
+
+  @@map("users")
+}
+
+model Movie {
+  id            String       @id @default(cuid())
+  tmdbId        Int?         @unique @map("tmdb_id")
+  title         String       @db.VarChar(255)
+  originalTitle String?      @map("original_title") @db.VarChar(255)
+  overview      String?      @db.Text
+  posterPath    String?      @map("poster_path")
+  backdropPath  String?      @map("backdrop_path")
+  releaseDate   DateTime?    @map("release_date") @db.Date
+  runtime       Int?
+  originalLang  String?      @map("original_language") @db.VarChar(10)
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  genres        MovieGenre[]
+  votes         Vote[]
+
+  @@index([title])
+  @@index([releaseDate])
+  @@map("movies")
+}
+
+model Genre {
+  id     String       @id @default(cuid())
+  tmdbId Int?         @unique @map("tmdb_id")
+  name   String       @unique @db.VarChar(100)
+
+  movies MovieGenre[]
+
+  @@map("genres")
+}
+
+model MovieGenre {
+  movieId String @map("movie_id")
+  genreId String @map("genre_id")
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genre Genre @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, genreId])
+  @@map("movie_genres")
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  movieId   String   @map("movie_id")
+  voteType  VoteType @map("vote_type")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId, voteType])
+  @@map("votes")
+}
